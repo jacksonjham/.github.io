@@ -1,0 +1,818 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Bear Run - BYU Football Rushing Game</title>
+  <!--
+    Bear Run: a Temple Run-style football game.
+    Built in collaboration with AI.
+    HTML, CSS and JavaScript are all on this one page.
+    Easy things to customize are in the CONFIG section of the script below.
+  -->
+  <style>
+    :root {
+      --navy: #002E5D;
+      --royal: #0062B8;
+      --sky: #9cc9ff;
+      --white: #ffffff;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: radial-gradient(circle at top, #0a3d73, #001833 70%);
+      color: var(--white);
+      font-family: "Segoe UI", Arial, sans-serif;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+    header { text-align: center; padding: 14px 10px 4px; }
+    header h1 { font-size: 30px; letter-spacing: 3px; }
+    header h1 span { color: var(--sky); }
+    header p { opacity: .8; font-size: 14px; margin-top: 2px; }
+    .back { color: var(--sky); font-size: 14px; display: inline-block; margin-top: 6px; }
+
+    #wrap {
+      position: relative;
+      width: min(480px, 96vw);
+      aspect-ratio: 2 / 3;
+      margin: 10px auto 8px;
+      border-radius: 16px;
+      overflow: hidden;
+      border: 3px solid var(--royal);
+      box-shadow: 0 12px 40px rgba(0, 0, 0, .6);
+    }
+    canvas { width: 100%; height: 100%; display: block; touch-action: none; }
+
+    .overlay {
+      position: absolute; inset: 0;
+      display: flex; flex-direction: column;
+      align-items: center; justify-content: center;
+      gap: 12px; padding: 24px; text-align: center;
+      background: rgba(0, 24, 51, .84);
+      backdrop-filter: blur(2px);
+    }
+    .hidden { display: none; }
+    .overlay h2 { font-size: 42px; letter-spacing: 3px; }
+    .overlay .tag { color: var(--sky); font-size: 15px; }
+    .howto {
+      background: rgba(255, 255, 255, .08);
+      border: 1px solid rgba(255, 255, 255, .15);
+      border-radius: 12px; padding: 12px 16px;
+      font-size: 14px; line-height: 1.9; text-align: left;
+    }
+    kbd {
+      background: var(--white); color: var(--navy);
+      border-radius: 5px; padding: 1px 7px; font-weight: bold;
+      font-family: inherit; margin-right: 3px;
+    }
+    .legend { font-size: 13px; opacity: .85; line-height: 1.6; }
+    .overlay button {
+      background: var(--white); color: var(--navy);
+      border: none; border-radius: 30px;
+      padding: 12px 34px; font-size: 20px; font-weight: bold;
+      cursor: pointer; letter-spacing: 1px;
+      box-shadow: 0 4px 0 var(--royal);
+      transition: transform .1s;
+    }
+    .overlay button:hover { transform: translateY(-2px); }
+    .overlay button:active { transform: translateY(2px); box-shadow: 0 2px 0 var(--royal); }
+    #overStats { font-size: 18px; line-height: 1.7; }
+    #overStats b { color: var(--sky); }
+    #overLine { font-style: italic; opacity: .9; }
+
+    .pad { display: flex; gap: 8px; margin-bottom: 18px; flex-wrap: wrap; justify-content: center; }
+    .pad button {
+      background: var(--navy); color: var(--white);
+      border: 2px solid var(--royal); border-radius: 12px;
+      padding: 10px 16px; font-size: 16px; font-weight: bold;
+      cursor: pointer; min-width: 64px;
+      user-select: none; -webkit-user-select: none;
+    }
+    .pad button:active { background: var(--royal); }
+  </style>
+</head>
+<body>
+
+  <header>
+    <h1>🏈 BEAR <span>RUN</span></h1>
+    <p>Take the snap. Find the hole. Don't get tackled.</p>
+    <a class="back" href="scratch.html">← Back to my page</a>
+  </header>
+
+  <div id="wrap">
+    <canvas id="game"></canvas>
+
+    <div id="menu" class="overlay">
+      <h2>BEAR RUN</h2>
+      <p class="tag">Help Bear Bachmeier break off the longest run in BYU history.</p>
+      <div class="howto">
+        <div><kbd>←</kbd><kbd>→</kbd> Cut left / right</div>
+        <div><kbd>↑</kbd> or <kbd>Space</kbd> Hurdle diving tacklers</div>
+        <div><kbd>↓</kbd> Duck under flying linebackers</div>
+        <div>📱 On a phone: swipe (tap = hurdle)</div>
+      </div>
+      <p class="legend">
+        🏈 Footballs +10 &nbsp;·&nbsp; ⭐ Spin move = unstoppable for 4s<br>
+        First down every 10 yards &nbsp;·&nbsp; Touchdown every 100 yards (+70)
+      </p>
+      <button id="startBtn">HIKE! ▶</button>
+      <p class="legend">Best score: <b id="menuBest">0</b></p>
+    </div>
+
+    <div id="over" class="overlay hidden">
+      <h2>TACKLED!</h2>
+      <p id="overLine"></p>
+      <p id="overStats"></p>
+      <button id="againBtn">RUN IT BACK ↻</button>
+    </div>
+  </div>
+
+  <div class="pad">
+    <button data-a="left">◀</button>
+    <button data-a="jump">▲ Hurdle</button>
+    <button data-a="slide">▼ Duck</button>
+    <button data-a="right">▶</button>
+  </div>
+
+<script>
+/* ============ CONFIG: tweak these to make the game your own ============ */
+const CONFIG = {
+  playerName: "BEAR",          // printed on the back of the jersey
+  jersey: "#002E5D",           // BYU navy
+  trim: "#0062B8",             // BYU royal
+  oppMain: "#990000",          // defenders: crimson
+  oppTrim: "#F3EFE0",          // defenders: cream
+  startSpeed: 650,             // how fast you start
+  maxSpeed: 1600,              // top speed
+  speedUp: 14,                 // how quickly it gets faster
+  ballPoints: 10,
+  tdPoints: 70,
+  tackleBreakPoints: 25
+};
+
+/* ============ Setup ============ */
+const canvas = document.getElementById("game");
+const ctx = canvas.getContext("2d");
+const W = 480, H = 720;
+const DPR = Math.min(window.devicePixelRatio || 1, 2);
+canvas.width = W * DPR;
+canvas.height = H * DPR;
+ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+
+const HORIZON = 230, BASE_Y = 640, FOCAL = 320;
+const LANE_W = 120, FIELD_HALF = 210, FAR_Z = 3600;
+const YARD = 60, STRIPE = 300;   // one stripe = 5 yards
+
+const menuEl = document.getElementById("menu");
+const overEl = document.getElementById("over");
+
+function proj(x, z) {
+  const s = FOCAL / Math.max(FOCAL + z, 20);
+  return { x: W / 2 + x * s, y: HORIZON + (BASE_Y - HORIZON) * s, s };
+}
+const pick = arr => arr[Math.floor(Math.random() * arr.length)];
+
+function rr(x, y, w, h, r) {
+  r = Math.min(r, w / 2, h / 2);
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r);
+  ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r);
+  ctx.arcTo(x, y, x + w, y, r);
+  ctx.closePath();
+}
+function circle(x, y, r) { ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill(); }
+function shadow(w, h) {
+  ctx.fillStyle = "rgba(0,0,0,.3)";
+  ctx.beginPath(); ctx.ellipse(0, 0, w, h, 0, 0, Math.PI * 2); ctx.fill();
+}
+
+function loadBest() { try { return +localStorage.getItem("bearRunBest") || 0; } catch (e) { return 0; } }
+function saveBest(v) { try { localStorage.setItem("bearRunBest", v); } catch (e) {} }
+let best = loadBest();
+document.getElementById("menuBest").textContent = best;
+
+/* ============ Game state ============ */
+let state = "menu";
+let dist, speed, bonus, obstacles, items, particles, flashes;
+let spawnTimer, lastFD, lastTD, time = 0, shake = 0, tacklesBroken;
+const player = { lane: 0, x: 0, y: 0, vy: 0, slide: 0, juke: 0 };
+
+function reset() {
+  dist = 0; speed = CONFIG.startSpeed; bonus = 0; tacklesBroken = 0;
+  obstacles = []; items = []; particles = []; flashes = [];
+  spawnTimer = 900; lastFD = 0; lastTD = 0; shake = 0;
+  Object.assign(player, { lane: 0, x: 0, y: 0, vy: 0, slide: 0, juke: 0 });
+}
+reset();
+
+const yards = () => Math.floor(dist / YARD);
+const score = () => yards() + bonus;
+
+function flash(text, color = "#fff", size = 34) {
+  flashes = flashes.filter(f => f.text !== text);   // don't stack the same banner
+  flashes.push({ text, color, size, t: 1.3 });
+}
+function burst(x, y, colors, n = 14, power = 260) {
+  for (let i = 0; i < n; i++) {
+    const a = Math.random() * Math.PI * 2, v = power * (0.4 + Math.random());
+    particles.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 120,
+      c: pick(colors), life: 1 + Math.random() * 0.6, r: 3 + Math.random() * 3 });
+  }
+}
+
+/* ============ Spawning ============ */
+function spawnRow() {
+  const z = FAR_Z;
+  const lanes = [-1, 0, 1];
+  const r = Math.random() * (yards() < 30 ? 0.75 : 1);
+  if (r < 0.4) {
+    obstacles.push(makeObstacle(pick(["lineman", "lineman", "low", "high"]), pick(lanes), z));
+  } else if (r < 0.75) {
+    const open = pick(lanes);
+    lanes.filter(l => l !== open).forEach(l => obstacles.push(makeObstacle("lineman", l, z)));
+  } else if (r < 0.88) {
+    lanes.forEach(l => obstacles.push(makeObstacle("low", l, z)));
+  } else {
+    lanes.forEach(l => obstacles.push(makeObstacle("high", l, z)));
+  }
+  // footballs or a power-up in the gap behind this row
+  const roll = Math.random();
+  if (roll < 0.06) {
+    items.push({ type: "star", lane: pick(lanes), z: z + 320 });
+  } else if (roll < 0.6) {
+    const lane = pick(lanes);
+    for (let i = 0; i < 4; i++) items.push({ type: "ball", lane, z: z + 200 + i * 110 });
+  }
+}
+function makeObstacle(type, lane, z) {
+  return { type, lane, z, hit: false, fly: 0, dir: 1,
+    flip: Math.random() < 0.5 ? -1 : 1, num: pick([2, 7, 11, 23, 44, 52, 58, 91, 97]) };
+}
+
+/* ============ Update ============ */
+function update(dt) {
+  time += dt;
+  const move = speed * dt;
+  dist += move;
+  speed = Math.min(CONFIG.maxSpeed, speed + CONFIG.speedUp * dt);
+
+  // player movement
+  player.x += (player.lane * LANE_W - player.x) * Math.min(1, dt * 14);
+  if (player.y > 0 || player.vy > 0) {
+    player.vy -= 2600 * dt;
+    player.y += player.vy * dt;
+    if (player.y <= 0) { player.y = 0; player.vy = 0; }
+  }
+  if (player.slide > 0) player.slide -= dt;
+  if (player.juke > 0) player.juke -= dt;
+
+  // spawn defenders
+  spawnTimer -= move;
+  if (spawnTimer <= 0) {
+    spawnRow();
+    spawnTimer = Math.max(650, 1150 - (speed - CONFIG.startSpeed) * 0.4) + Math.random() * 350;
+  }
+
+  // defenders
+  for (const o of obstacles) {
+    o.z -= move;
+    if (o.hit) { o.fly += dt; continue; }
+    const overlap = o.z < 30 && o.z + move > -30;
+    if (overlap && Math.abs(o.lane * LANE_W - player.x) < 68) {
+      const tackled =
+        o.type === "lineman" ||
+        (o.type === "low" && player.y < 45) ||
+        (o.type === "high" && player.slide <= 0);
+      if (tackled) {
+        if (player.juke > 0) {
+          o.hit = true;
+          o.dir = o.lane === 0 ? pick([-1, 1]) : o.lane;
+          bonus += CONFIG.tackleBreakPoints; tacklesBroken++;
+          flash(`BROKE A TACKLE! +${CONFIG.tackleBreakPoints}`, "#9cc9ff", 26);
+          const p = proj(o.lane * LANE_W, 0);
+          burst(p.x, p.y - 80, [CONFIG.oppMain, CONFIG.oppTrim, "#fff"]);
+        } else {
+          return gameOver();
+        }
+      }
+    }
+  }
+  obstacles = obstacles.filter(o => o.z > -250 && (!o.hit || o.fly < 1.2));
+
+  // footballs and power-ups
+  for (const it of items) {
+    it.z -= move;
+    if (!it.got && it.z < 35 && it.z + move > -35 && Math.abs(it.lane * LANE_W - player.x) < 60) {
+      it.got = true;
+      const p = proj(it.lane * LANE_W, 0);
+      if (it.type === "ball") {
+        bonus += CONFIG.ballPoints;
+        burst(p.x, p.y - 40, ["#8B4513", "#fff", "#c8732e"], 6, 150);
+      } else {
+        player.juke = 4;
+        flash("SPIN MOVE! UNSTOPPABLE", "#FFD54A", 28);
+        burst(p.x, p.y - 40, ["#FFD54A", "#fff"], 20, 300);
+      }
+    }
+  }
+  items = items.filter(it => it.z > -250 && !it.got);
+
+  // first downs and touchdowns
+  const y = yards();
+  if (Math.floor(y / 100) > lastTD) {
+    lastTD = Math.floor(y / 100);
+    lastFD = Math.floor(y / 10);
+    bonus += CONFIG.tdPoints;
+    flash(`TOUCHDOWN COUGARS! +${CONFIG.tdPoints}`, "#fff", 34);
+    for (let i = 0; i < 4; i++) burst(Math.random() * W, 250 + Math.random() * 150,
+      [CONFIG.jersey, CONFIG.trim, "#fff"], 25, 380);
+  } else if (Math.floor(y / 10) > lastFD) {
+    lastFD = Math.floor(y / 10);
+    flash("FIRST DOWN!", "#9cc9ff", 30);
+  }
+
+  updateEffects(dt);
+}
+
+function updateEffects(dt) {
+  for (const p of particles) {
+    p.vy += 600 * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.life -= dt;
+  }
+  particles = particles.filter(p => p.life > 0);
+  for (const f of flashes) f.t -= dt;
+  flashes = flashes.filter(f => f.t > 0);
+  if (shake > 0) shake -= dt;
+}
+
+function gameOver() {
+  state = "over";
+  shake = 0.4;
+  flash("TACKLED!", "#ff6b6b", 48);
+  const s = score();
+  const newBest = s > best;
+  if (newBest) { best = s; saveBest(best); }
+  const y = yards();
+  let line;
+  if (y < 10) line = "Stuffed at the line of scrimmage.";
+  else if (y < 50) line = "Solid gain. The drive is alive.";
+  else if (y < 100) line = "So close to pay dirt!";
+  else line = `${lastTD} touchdown${lastTD > 1 ? "s" : ""}! Cignetti is NOT happy.`;
+  setTimeout(() => {
+    document.getElementById("overLine").textContent = line;
+    document.getElementById("overStats").innerHTML =
+      `Yards: <b>${y}</b><br>Score: <b>${s}</b>${newBest ? " 🏆 NEW BEST!" : ""}<br>` +
+      `Tackles broken: <b>${tacklesBroken}</b><br>Best: <b>${best}</b>`;
+    overEl.classList.remove("hidden");
+  }, 900);
+}
+
+function start() {
+  reset();
+  state = "play";
+  menuEl.classList.add("hidden");
+  overEl.classList.add("hidden");
+  flash("HIKE!", "#fff", 44);
+}
+
+/* ============ Drawing ============ */
+const crowd = [];
+for (let i = 0; i < 520; i++) {
+  crowd.push({ x: Math.random() * W, y: Math.random(),
+    c: pick(["#ffffff", "#0062B8", "#002E5D", "#9cc9ff", "#ffffff", "#cfd8e3"]), p: Math.random() * 6 });
+}
+const stars = [];
+for (let i = 0; i < 40; i++) stars.push({ x: Math.random() * W, y: Math.random() * (HORIZON - 120) });
+
+function drawBackground() {
+  const g = ctx.createLinearGradient(0, 0, 0, HORIZON);
+  g.addColorStop(0, "#020b1a");
+  g.addColorStop(1, "#163f72");
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, W, HORIZON);
+
+  ctx.fillStyle = "rgba(255,255,255,.7)";
+  for (const s of stars) ctx.fillRect(s.x, s.y, 1.5, 1.5);
+
+  // mountains with the Y
+  ctx.fillStyle = "#0b2442";
+  ctx.beginPath();
+  ctx.moveTo(0, HORIZON - 70);
+  ctx.lineTo(60, HORIZON - 120); ctx.lineTo(140, HORIZON - 95);
+  ctx.lineTo(240, HORIZON - 158); ctx.lineTo(330, HORIZON - 105);
+  ctx.lineTo(410, HORIZON - 135); ctx.lineTo(W, HORIZON - 90);
+  ctx.lineTo(W, HORIZON); ctx.lineTo(0, HORIZON);
+  ctx.fill();
+  ctx.strokeStyle = "#fff"; ctx.lineWidth = 3; ctx.lineCap = "round";
+  ctx.beginPath();
+  ctx.moveTo(232, HORIZON - 138); ctx.lineTo(240, HORIZON - 128);
+  ctx.lineTo(248, HORIZON - 138);
+  ctx.moveTo(240, HORIZON - 128); ctx.lineTo(240, HORIZON - 116);
+  ctx.stroke();
+
+  // stands and crowd
+  const top = HORIZON - 62;
+  ctx.fillStyle = "#18222f";
+  ctx.fillRect(0, top, W, 62);
+  for (const d of crowd) {
+    ctx.fillStyle = d.c;
+    const bob = state === "play" && Math.sin(time * 8 + d.p) > 0.6 ? -1.5 : 0;
+    ctx.fillRect(d.x, top + 4 + d.y * 52 + bob, 2.4, 2.4);
+  }
+  ctx.fillStyle = "#0e1620";
+  ctx.fillRect(0, HORIZON - 6, W, 6);
+
+  // stadium lights
+  for (const lx of [28, W - 28]) {
+    ctx.fillStyle = "#2a3646";
+    ctx.fillRect(lx - 3, HORIZON - 165, 6, 105);
+    const lg = ctx.createRadialGradient(lx, HORIZON - 170, 2, lx, HORIZON - 170, 60);
+    lg.addColorStop(0, "rgba(255,255,230,.9)");
+    lg.addColorStop(1, "rgba(255,255,230,0)");
+    ctx.fillStyle = lg;
+    circle(lx, HORIZON - 170, 60);
+    ctx.fillStyle = "#fffbe6";
+    rr(lx - 14, HORIZON - 176, 28, 12, 3); ctx.fill();
+  }
+}
+
+function quad(a, b, c, d, col) {
+  ctx.fillStyle = col;
+  ctx.beginPath();
+  ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.lineTo(c.x, c.y); ctx.lineTo(d.x, d.y);
+  ctx.closePath(); ctx.fill();
+}
+
+function drawField() {
+  ctx.fillStyle = "#0f3d22";
+  ctx.fillRect(0, HORIZON, W, H - HORIZON);
+
+  const first = Math.floor(dist / STRIPE) - 1;
+  const lines = [];
+  for (let k = first; ; k++) {
+    const ws = k * STRIPE;
+    let z0 = ws - dist, z1 = z0 + STRIPE;
+    if (z0 > FAR_Z) break;
+    if (z1 < -100) continue;
+    const yd = Math.round(ws / YARD);
+    const inEZ = yd > 0 && (((yd % 100) + 100) % 100) < 10;
+    const even = ((k % 2) + 2) % 2 === 0;
+    const col = inEZ ? CONFIG.jersey : (even ? "#2f8f3e" : "#28813a");
+    const a = Math.max(z0, -100), b = Math.min(z1 + 2, FAR_Z);
+    quad(proj(-FIELD_HALF, a), proj(FIELD_HALF, a), proj(FIELD_HALF, b), proj(-FIELD_HALF, b), col);
+    lines.push({ z: z0, yd, inEZ });
+  }
+
+  for (const L of lines) {
+    if (L.z < -100 || L.z > FAR_Z) continue;
+    const l = proj(-FIELD_HALF, L.z), r = proj(FIELD_HALF, L.z);
+    const goal = L.yd > 0 && L.yd % 100 === 0;
+    ctx.strokeStyle = "rgba(255,255,255,.85)";
+    ctx.lineWidth = Math.max(1, (goal ? 7 : 2.5) * l.s);
+    ctx.beginPath(); ctx.moveTo(l.x, l.y); ctx.lineTo(r.x, r.y); ctx.stroke();
+
+    // yard numbers
+    if (L.yd % 10 === 0 && L.yd % 100 !== 0 && !L.inEZ && l.s > 0.12) {
+      const n = ((L.yd % 100) + 100) % 100;
+      const label = n <= 50 ? n : 100 - n;
+      ctx.fillStyle = "rgba(255,255,255,.8)";
+      ctx.font = `bold ${Math.round(34 * l.s)}px Arial`;
+      ctx.textAlign = "center";
+      for (const side of [-1, 1]) {
+        const p = proj(side * (FIELD_HALF - 40), L.z + 40);
+        ctx.fillText(label, p.x, p.y);
+      }
+    }
+    // end zone lettering
+    if (L.yd > 5 && L.yd % 100 === 5 && l.s > 0.1) {
+      const p = proj(0, L.z);
+      ctx.save();
+      ctx.translate(p.x, p.y);
+      ctx.scale(1, 0.45);
+      ctx.fillStyle = "#fff";
+      ctx.font = `900 ${Math.round(62 * p.s)}px Arial`;
+      ctx.textAlign = "center";
+      ctx.fillText("COUGARS", 0, 0);
+      ctx.restore();
+    }
+  }
+
+  // sidelines
+  ctx.strokeStyle = "#fff";
+  for (const side of [-1, 1]) {
+    const a = proj(side * FIELD_HALF, -100), b = proj(side * FIELD_HALF, FAR_Z);
+    ctx.lineWidth = 4;
+    ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
+  }
+
+  // haze at the horizon
+  const fog = ctx.createLinearGradient(0, HORIZON, 0, HORIZON + 60);
+  fog.addColorStop(0, "rgba(22,63,114,1)");
+  fog.addColorStop(1, "rgba(22,63,114,0)");
+  ctx.fillStyle = fog;
+  ctx.fillRect(0, HORIZON, W, 60);
+}
+
+/* --- defenders (drawn in local units; feet at 0,0) --- */
+function drawHelmet(x, y, color) {
+  ctx.fillStyle = color; circle(x, y, 19);
+  ctx.strokeStyle = "#ccc"; ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.moveTo(x - 11, y + 2); ctx.lineTo(x + 11, y + 2);
+  ctx.moveTo(x - 10, y + 9); ctx.lineTo(x + 10, y + 9);
+  ctx.moveTo(x, y + 2); ctx.lineTo(x, y + 12);
+  ctx.stroke();
+}
+
+function drawLineman(o) {
+  const M = CONFIG.oppMain, T = CONFIG.oppTrim;
+  if (!o.hit) shadow(42, 9);
+  ctx.fillStyle = T;
+  rr(-24, -48, 18, 48, 5); ctx.fill();
+  rr(6, -48, 18, 48, 5); ctx.fill();
+  ctx.fillStyle = "#111";
+  ctx.fillRect(-26, -6, 22, 6); ctx.fillRect(4, -6, 22, 6);
+  ctx.fillStyle = M;
+  rr(-50, -102, 16, 46, 7); ctx.fill();
+  rr(34, -102, 16, 46, 7); ctx.fill();
+  rr(-34, -108, 68, 64, 12); ctx.fill();
+  rr(-44, -114, 88, 24, 11); ctx.fill();
+  ctx.fillStyle = T;
+  ctx.font = "bold 26px Arial"; ctx.textAlign = "center";
+  ctx.fillText(o.num, 0, -60);
+  circle(-42, -56, 8); circle(42, -56, 8);
+  drawHelmet(0, -128, M);
+}
+
+function drawLow(o) {
+  const M = CONFIG.oppMain, T = CONFIG.oppTrim;
+  if (!o.hit) shadow(64, 9);
+  ctx.scale(o.flip, 1);
+  ctx.fillStyle = T;
+  rr(-64, -28, 36, 18, 8); ctx.fill();
+  ctx.fillStyle = M;
+  rr(-34, -36, 60, 30, 12); ctx.fill();
+  rr(28, -42, 36, 9, 4); ctx.fill();
+  rr(28, -14, 36, 9, 4); ctx.fill();
+  ctx.fillStyle = T;
+  circle(66, -38, 7); circle(66, -10, 7);
+  drawHelmet(32, -24, M);
+}
+
+function drawHigh(o) {
+  const M = CONFIG.oppMain, T = CONFIG.oppTrim;
+  if (!o.hit) shadow(56, 8);
+  ctx.scale(o.flip, 1);
+  ctx.strokeStyle = "rgba(255,255,255,.45)"; ctx.lineWidth = 3;
+  ctx.beginPath();
+  for (const dy of [-112, -100, -88]) { ctx.moveTo(-110, dy); ctx.lineTo(-74, dy); }
+  ctx.stroke();
+  ctx.translate(0, -100);
+  ctx.fillStyle = T;
+  rr(-66, -10, 38, 18, 8); ctx.fill();
+  ctx.fillStyle = M;
+  rr(-34, -16, 62, 30, 12); ctx.fill();
+  rr(24, -24, 40, 9, 4); ctx.fill();
+  rr(24, 10, 40, 9, 4); ctx.fill();
+  ctx.fillStyle = T;
+  circle(66, -20, 7); circle(66, 14, 7);
+  drawHelmet(36, -2, M);
+}
+
+function drawObstacle(o) {
+  const p = proj(o.lane * LANE_W, o.z);
+  if (p.y > H + 200) return;
+  ctx.save();
+  let x = p.x, y = p.y;
+  if (o.hit) {
+    x += o.dir * o.fly * 420 * p.s;
+    y -= (o.fly * 700 - o.fly * o.fly * 350) * p.s;
+    ctx.globalAlpha = Math.max(0, 1 - o.fly / 1.2);
+  }
+  ctx.translate(x, y);
+  if (o.hit) ctx.rotate(o.fly * 7 * o.dir);
+  ctx.scale(p.s, p.s);
+  if (o.type === "lineman") drawLineman(o);
+  else if (o.type === "low") drawLow(o);
+  else drawHigh(o);
+  ctx.restore();
+}
+
+function drawItem(it) {
+  const p = proj(it.lane * LANE_W, it.z);
+  if (p.y > H + 100) return;
+  ctx.save();
+  ctx.translate(p.x, p.y);
+  ctx.scale(p.s, p.s);
+  shadow(14, 4);
+  ctx.translate(0, -36 + Math.sin(time * 5 + it.z * 0.01) * 5);
+  if (it.type === "ball") {
+    ctx.rotate(time * 3);
+    ctx.fillStyle = "#8B4513";
+    ctx.beginPath(); ctx.ellipse(0, 0, 16, 10, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = "#fff"; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(-6, 0); ctx.lineTo(6, 0);
+    for (let i = -4; i <= 4; i += 4) { ctx.moveTo(i, -3); ctx.lineTo(i, 3); }
+    ctx.stroke();
+  } else {
+    const glow = ctx.createRadialGradient(0, 0, 2, 0, 0, 34);
+    glow.addColorStop(0, "rgba(255,213,74,.8)");
+    glow.addColorStop(1, "rgba(255,213,74,0)");
+    ctx.fillStyle = glow; circle(0, 0, 34);
+    ctx.rotate(time * 2);
+    ctx.fillStyle = "#FFD54A";
+    ctx.beginPath();
+    for (let i = 0; i < 10; i++) {
+      const r = i % 2 ? 8 : 19, a = (i / 10) * Math.PI * 2 - Math.PI / 2;
+      ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+    }
+    ctx.closePath(); ctx.fill();
+  }
+  ctx.restore();
+}
+
+/* --- the runner (seen from behind) --- */
+function drawPlayer() {
+  const p = proj(player.x, 0);
+  ctx.save();
+  ctx.translate(p.x, p.y);
+  const sh = 1 - Math.min(player.y / 260, 0.6);
+  shadow(38 * sh, 9 * sh);
+  ctx.translate(0, -player.y);
+
+  if (player.juke > 0) {
+    ctx.strokeStyle = `rgba(255,213,74,${0.5 + 0.35 * Math.sin(time * 18)})`;
+    ctx.lineWidth = 5;
+    ctx.beginPath(); ctx.ellipse(0, -68, 58, 84, 0, 0, Math.PI * 2); ctx.stroke();
+  }
+  if (player.slide > 0) ctx.scale(1.15, 0.55);
+
+  const running = state !== "over" && player.y <= 0 && player.slide <= 0;
+  const swing = running ? Math.sin(time * speed / 45) : 0;
+  const liftL = Math.max(0, swing) * 14, liftR = Math.max(0, -swing) * 14;
+
+  // legs
+  ctx.fillStyle = "#fff";
+  rr(-22, -48, 17, 48 - liftL, 6); ctx.fill();
+  rr(5, -48, 17, 48 - liftR, 6); ctx.fill();
+  ctx.fillStyle = CONFIG.trim;
+  ctx.fillRect(-16, -48, 4, 40 - liftL);
+  ctx.fillRect(12, -48, 4, 40 - liftR);
+  ctx.fillStyle = "#111";
+  rr(-24, -8 - liftL, 21, 8, 3); ctx.fill();
+  rr(3, -8 - liftR, 21, 8, 3); ctx.fill();
+
+  // arms
+  ctx.fillStyle = CONFIG.jersey;
+  rr(-46, -102 + swing * 7, 15, 42, 7); ctx.fill();
+  rr(31, -102 - swing * 4, 15, 36, 7); ctx.fill();
+  ctx.fillStyle = CONFIG.trim;
+  ctx.fillRect(-46, -92 + swing * 7, 15, 4);
+  ctx.fillRect(31, -92 - swing * 4, 15, 4);
+
+  // torso
+  ctx.fillStyle = CONFIG.jersey;
+  rr(-31, -108, 62, 64, 12); ctx.fill();
+  rr(-40, -114, 80, 24, 11); ctx.fill();
+  ctx.fillStyle = "#fff";
+  ctx.font = "bold 15px Arial"; ctx.textAlign = "center";
+  ctx.fillText(CONFIG.playerName, 0, -84);
+
+  // football tucked under the right arm
+  ctx.fillStyle = "#8B4513";
+  ctx.beginPath(); ctx.ellipse(42, -66, 13, 8, -0.4, 0, Math.PI * 2); ctx.fill();
+
+  // helmet from behind: white with a royal stripe
+  ctx.fillStyle = "#fff"; circle(0, -130, 20);
+  ctx.save();
+  ctx.beginPath(); ctx.arc(0, -130, 20, 0, Math.PI * 2); ctx.clip();
+  ctx.fillStyle = CONFIG.trim; ctx.fillRect(-4, -152, 8, 44);
+  ctx.restore();
+
+  ctx.restore();
+}
+
+function drawHUD() {
+  ctx.fillStyle = "rgba(0,46,93,.88)";
+  rr(10, 10, W - 20, 46, 12); ctx.fill();
+  ctx.strokeStyle = CONFIG.trim; ctx.lineWidth = 2; ctx.stroke();
+  ctx.fillStyle = "#fff"; ctx.font = "bold 17px Arial";
+  ctx.textAlign = "left";  ctx.fillText(`YARDS ${yards()}`, 24, 40);
+  ctx.textAlign = "center"; ctx.fillText(`SCORE ${score()}`, W / 2, 40);
+  ctx.textAlign = "right"; ctx.fillStyle = "#9cc9ff"; ctx.fillText(`BEST ${best}`, W - 24, 40);
+
+  // down and distance
+  const toGo = 10 - (yards() % 10);
+  ctx.fillStyle = "rgba(0,0,0,.45)";
+  rr(W / 2 - 62, 62, 124, 24, 12); ctx.fill();
+  ctx.fillStyle = "#fff"; ctx.font = "bold 13px Arial"; ctx.textAlign = "center";
+  ctx.fillText(`1st & ${toGo}`, W / 2, 79);
+
+  if (player.juke > 0) {
+    ctx.fillStyle = "rgba(0,0,0,.4)"; rr(W / 2 - 80, 92, 160, 10, 5); ctx.fill();
+    ctx.fillStyle = "#FFD54A"; rr(W / 2 - 80, 92, 160 * (player.juke / 4), 10, 5); ctx.fill();
+  }
+}
+
+function drawFlashes() {
+  flashes.forEach((f, i) => {
+    const age = 1.3 - f.t;
+    const pop = age < 0.15 ? 0.6 + age / 0.15 * 0.4 : 1;
+    ctx.save();
+    ctx.globalAlpha = Math.min(1, f.t / 0.3);
+    ctx.translate(W / 2, 300 + i * 48 - age * 20);
+    ctx.scale(pop, pop);
+    ctx.font = `900 ${f.size}px Arial`; ctx.textAlign = "center";
+    ctx.lineWidth = 6; ctx.strokeStyle = CONFIG.jersey;
+    ctx.strokeText(f.text, 0, 0);
+    ctx.fillStyle = f.color; ctx.fillText(f.text, 0, 0);
+    ctx.restore();
+  });
+}
+
+function render() {
+  ctx.save();
+  if (shake > 0) ctx.translate((Math.random() - .5) * 14 * shake, (Math.random() - .5) * 14 * shake);
+  drawBackground();
+  drawField();
+  const list = [];
+  for (const o of obstacles) list.push({ z: o.z, d: () => drawObstacle(o) });
+  for (const it of items) list.push({ z: it.z, d: () => drawItem(it) });
+  list.push({ z: 0, d: drawPlayer });
+  list.sort((a, b) => b.z - a.z).forEach(e => e.d());
+  for (const p of particles) {
+    ctx.globalAlpha = Math.max(0, Math.min(1, p.life));
+    ctx.fillStyle = p.c;
+    ctx.fillRect(p.x, p.y, p.r, p.r);
+  }
+  ctx.globalAlpha = 1;
+  ctx.restore();
+  if (state !== "menu") drawHUD();
+  drawFlashes();
+}
+
+/* ============ Main loop ============ */
+let last = performance.now();
+function loop(now) {
+  const dt = Math.min(0.05, (now - last) / 1000);
+  last = now;
+  if (state === "play") update(dt);
+  else {
+    time += dt;
+    if (state === "menu") dist += 220 * dt;   // field scrolls behind the menu
+    updateEffects(dt);
+  }
+  render();
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+
+/* ============ Controls ============ */
+function act(a) {
+  if (state !== "play") return;
+  if (a === "left") player.lane = Math.max(-1, player.lane - 1);
+  else if (a === "right") player.lane = Math.min(1, player.lane + 1);
+  else if (a === "jump" && player.y <= 0) { player.vy = 920; player.slide = 0; }
+  else if (a === "slide") { player.slide = 0.75; if (player.y > 0) player.vy = -1400; }
+}
+
+document.addEventListener("keydown", e => {
+  const k = e.key;
+  if (["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", " "].includes(k)) e.preventDefault();
+  if (state !== "play") {
+    const overShown = !overEl.classList.contains("hidden");
+    if ((k === "Enter" || k === " ") && (state === "menu" || overShown)) start();
+    return;
+  }
+  if (k === "ArrowLeft" || k === "a" || k === "A") act("left");
+  else if (k === "ArrowRight" || k === "d" || k === "D") act("right");
+  else if (k === "ArrowUp" || k === "w" || k === "W" || k === " ") act("jump");
+  else if (k === "ArrowDown" || k === "s" || k === "S") act("slide");
+});
+
+let touchStart = null;
+canvas.addEventListener("touchstart", e => {
+  const t = e.changedTouches[0];
+  touchStart = { x: t.clientX, y: t.clientY };
+}, { passive: true });
+canvas.addEventListener("touchend", e => {
+  if (!touchStart) return;
+  const t = e.changedTouches[0];
+  const dx = t.clientX - touchStart.x, dy = t.clientY - touchStart.y;
+  touchStart = null;
+  if (Math.max(Math.abs(dx), Math.abs(dy)) < 25) return act("jump");
+  if (Math.abs(dx) > Math.abs(dy)) act(dx > 0 ? "right" : "left");
+  else act(dy > 0 ? "slide" : "jump");
+});
+
+document.querySelectorAll(".pad button").forEach(b => {
+  b.addEventListener("pointerdown", e => { e.preventDefault(); act(b.dataset.a); });
+});
+document.getElementById("startBtn").addEventListener("click", start);
+document.getElementById("againBtn").addEventListener("click", start);
+</script>
+</body>
+</html>

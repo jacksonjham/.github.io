@@ -1,0 +1,84 @@
+body {
+    font-family: Arial, sans-serif;
+    margin: 0;
+    padding: 0;
+    background-color: #002E5D;
+}
+
+#header {
+    background-color: #007bff;
+    color: white;
+    font-weight: bold;
+    text-decoration: underline;
+    padding: 1rem;
+}
+
+#image {
+    text-align: center;
+    margin: 2rem 0;
+}
+
+.game {
+    text-align: center;
+    margin: 2rem 0;
+    color: white;
+}
+
+.game-button {
+    background-color: #007bff;
+    color: white;
+    padding: 0.5rem 1rem;
+    text-decoration: none;
+    border-radius: 5px;
+}
+
+.hot-take {
+    background-color: #f8f9fa;
+    border: 1px solid #dee2e6;
+    margin: 2rem 0;
+    padding: 1rem;
+    color: #007bff;
+    text-align: center;
+}
+
+.BYU-players {
+    margin: 2rem 0;
+    color: white;
+}
+
+.BYU-players h2 {
+    color: white;
+}
+
+.BYU-players li {
+    margin-bottom: 1rem;
+}
+
+.youtube-video {
+    text-align: center;
+    margin: 2rem 0;
+    color: white;
+}
+
+.tableauPlaceholder {
+    margin: 2rem auto;
+    color: white;
+}
+
+#header a {
+    color: white;
+    font-weight: bold;
+    text-decoration: none;
+}
+
+.media {
+    text-align:center;
+    margin: 2rem 0;
+    color: white;
+}
+
+a {
+    color: #9cc9ff;
+    margin: 4rem 0;
+    padding: 1rem;
+}
